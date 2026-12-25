@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Talteen</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#9c1230">
+<style>:root{color-scheme:light dark;--field:light-dark(#9c1230,#5c0f20);--bg:light-dark(#fff,#151214);--ink:light-dark(#1b1416,#f7f1f0);--dim:light-dark(#5b4e51,#c9bcbd);--line:light-dark(#c9bec0,#51464a);--link:light-dark(#9c1230,#ff9aaa)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:50px;padding:0 18px}[hidden]{display:none!important}:focus-visible{outline:3px solid #ffc72c;outline-offset:2px}
+.y{background:#ffc72c;border-color:#ffc72c;color:#1b1416;font-weight:700}.row{display:flex;flex-wrap:wrap;gap:10px}
+header{background:var(--field);color:#fff;padding:20px 16px}header>*,main{max-width:760px;margin-inline:auto}h1{font-size:34px;line-height:1.05;margin-block:0 8px}#msg{margin-block:0;font-size:20px;font-weight:600}#go{display:block;width:100%;margin-top:16px;min-height:58px}#ask{margin-top:16px}#ask p{margin:0 0 10px}
+main{padding:8px 16px 48px}#help{color:var(--dim);margin:16px 0}#inst{margin-top:16px}ul{list-style:none;margin:0;padding:0}li{border-bottom:1px solid var(--line);padding:16px 0 6px}li p{margin:0;font:20px/1.5 "Noto Serif",Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}li button{border:0;background:none;color:var(--link);padding:0 10px;margin-left:-10px}</style></head><body>
+<header><h1>Talteen</h1><p id="msg" role="status"></p>
+<button id="go" class="y" hidden>Copy all and open the main list</button>
+<div id="ask" hidden><p id="aq"></p><div class="row"><button id="yes" class="y">Yes, clear them here</button><button id="no">No, keep them</button></div></div></header>
+<main><button id="inst" class="y" hidden>Install on this phone</button><p id="help"></p><ul id="list" lang="sv"></ul></main>
+<script src="store.js"></script><script>{
+const MAIN="https://claude.ai/artifact/JZVtt2Gzi6Ub6ELqvyLev1",$=i=>document.getElementById(i),n=k=>k+(k===1?" passage":" passages");
+let items=[],gone=null;
+const sent=()=>{try{return JSON.parse(localStorage.getItem("sent"))||[]}catch(e){return[]}};
+const draw=async note=>{items=await allPassages();const s=sent().filter(i=>items.some(x=>x.id===i));
+ $("msg").textContent=note||(items.length?n(items.length)+" on this phone":"Nothing waiting on this phone");
+ $("go").hidden=!items.length;$("ask").hidden=!s.length;$("aq").textContent=s.length===1?"Did the passage arrive in the main list?":"Did all "+s.length+" arrive in the main list?";
+ $("help").textContent=matchMedia("(display-mode: standalone)").matches?"Select text in any app, tap Share, then Talteen.":"Install this first. After that, Talteen appears when you select text and tap Share. If there is no button here, use Chrome’s menu: Add to home screen, then Install.";
+ $("list").replaceChildren(...items.slice().reverse().map(x=>{const li=document.createElement("li"),p=document.createElement("p"),b=document.createElement("button");p.textContent=x.t;b.textContent="Delete";
+  b.onclick=async()=>{await dropPassages([x.id]);gone=x;await draw("Deleted.");const u=document.createElement("button");u.textContent="Undo";u.style.cssText="color:#fff;background:none;border-color:#fff;margin-left:12px";u.onclick=async()=>{await putPassage(gone);draw("Undone.")};$("msg").append(u)};li.append(p,b);return li}))};
+$("go").onclick=async()=>{const batch=items.slice();
+ try{await navigator.clipboard.writeText("Talteen: "+n(batch.length)+"\n\n"+batch.map(x=>x.t).join("\n\n"))}catch(e){return draw("Copying was refused. Tap the button again.")}
+ localStorage.setItem("sent",JSON.stringify(batch.map(x=>x.id)));await draw(n(batch.length)+" copied. Paste in the main list.");window.open(MAIN,"_blank")};
+$("yes").onclick=async()=>{await dropPassages(sent());localStorage.removeItem("sent");draw("Cleared.")};
+$("no").onclick=()=>{localStorage.removeItem("sent");draw()};
+const R={saved:"Saved.",again:"Already saved.",link:"Only a link came through, no text. Nothing was saved.",empty:"No text came through. Nothing was saved.",long:"Too long: share it in smaller parts.",error:"Not saved. Copy the text and paste it in the main list."};
+const r=new URLSearchParams(location.search).get("r");if(r)history.replaceState(null,"","./");
+draw(R[r]).catch(e=>$("msg").textContent="The phone’s storage could not be opened: "+e.message);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)draw()});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();$("inst").hidden=false;$("inst").onclick=()=>{$("inst").hidden=true;e.prompt()}});
+addEventListener("appinstalled",()=>{$("inst").hidden=true;$("msg").textContent="Installed. Open Talteen from your home screen."});
+navigator.storage?.persist?.();navigator.serviceWorker?.register("sw.js").catch(e=>$("msg").textContent="Sharing could not be set up: "+e.message);
+}</script></body></html>
